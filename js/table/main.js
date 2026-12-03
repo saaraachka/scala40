@@ -9,7 +9,7 @@ import { hostRoom } from '../net/room.js';
 import { transportFromUrl } from '../net/transports.js';
 import {
   createGame, addPlayer, renamePlayer, removePlayer, setSetting, startGame, nextHand, act, timeout, resetToLobby,
-  publicView, playerView, pending, restoreGame, cleanOps, timerLabel, targetLabel,
+  publicView, playerView, pending, restoreGame, cleanOps, timerLabel, targetLabel, rulesLabel, rulesFor, RULE_OPTIONS,
   MIN_PLAYERS, MAX_PLAYERS, TIMER_OPTIONS, TARGET_OPTIONS,
 } from '../game/engine.js';
 import { cardLabel, isCardId } from '../game/cards.js';
@@ -294,6 +294,13 @@ function setupLobbyControls() {
       commit();
     });
   }
+  $('rulesOptions').innerHTML = RULE_OPTIONS.map((r) => `<button role="radio" data-v="${r}">${r === 'house' ? 'House' : 'Classic'}</button>`).join('');
+  $('rulesOptions').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    game = setSetting(game, 'rules', b.dataset.v);
+    commit();
+  });
   $('targetOptions').innerHTML = TARGET_OPTIONS.map((t) => `<button role="radio" data-v="${t}">${t ? t : 'One hand'}</button>`).join('');
   $('targetOptions').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');
@@ -428,12 +435,16 @@ function renderLobby(v) {
     $('lobbyPlayers').dataset.html = html;
   }
   setSeg('targetOptions', String(v.settings.target));
+  setSeg('rulesOptions', v.settings.rules);
+  $('rulesHelp').textContent = v.settings.rules === 'house'
+    ? 'Runs need 4+. After you open you can take cards off the table for new melds. No taking the discard until the turn after you open.'
+    : 'Runs need 3+. No taking cards off the table. You can take the discard before opening only to open with it.';
   setSeg('timerOptions', String(v.settings.timer));
   $('addBotBtn').disabled = n >= MAX_PLAYERS;
   $('startBtn').disabled = n < MIN_PLAYERS;
   $('lobbyHint').textContent = n < MIN_PLAYERS
     ? 'Scala 40 needs 2 to 6 players. Short on people? Add a bot.'
-    : 'Two decks and four jokers. 13 cards each; open with 40 points.';
+    : `Two decks and four jokers. 13 cards each; open with 40 points. ${rulesLabel(v.settings.rules)}.`;
 }
 
 function renderGame(v) {
@@ -441,7 +452,9 @@ function renderGame(v) {
   renderFelt(v);
   renderPiles(v);
   renderStatus(v);
-  $('rulesTag').textContent = `Hand ${v.round} · ${targetLabel(v.settings.target)}`;
+  $('rulesTag').textContent = `${rulesLabel(v.settings.rules)} · Hand ${v.round} · ${targetLabel(v.settings.target)}`;
+  const R = rulesFor(v.settings.rules);
+  $('legend').innerHTML = `Open with <b>40</b> · sets 3+ · runs <b>${R.minRun}+</b> · aces 11 (1 in A-2-3) · J Q K 10${R.steal ? ' · after opening you can take table cards for new melds' : ''}`;
   $('targetTag').textContent = v.settings.target ? `· out at ${v.settings.target}` : '';
   setSeg('gameTimerOptions', String(v.settings.timer));
 }
@@ -529,6 +542,7 @@ function lastMoveText(v) {
     else if (e.newMelds?.length) bits.push(`laid ${e.newMelds.length === 1 ? 'a meld' : `${e.newMelds.length} melds`}`);
     if (e.added) bits.push(`added ${e.added} card${e.added === 1 ? '' : 's'}`);
     if (e.swaps) bits.push(`swapped ${e.swaps === 1 ? 'a joker' : `${e.swaps} jokers`}`);
+    if (e.taken) bits.push(`took ${e.taken} card${e.taken === 1 ? '' : 's'} from the table`);
     bits.push(`discarded ${cardLabel(e.discard)}`);
     return `${n(e.pid)} ${bits.join(', ')}${e.timedOut ? ' (time ran out)' : ''}`;
   }
@@ -541,7 +555,7 @@ function renderStatus(v) {
     const who = `<em>${escapeHtml(nameOf(v.turn.pid))}</em>`;
     const p = v.players.find((x) => x.id === v.turn.pid);
     const steps = ['Draw', 'Meld', 'Discard'].map((t, i) => `<span class="st ${(v.turn.drawn ? 1 : 0) === i ? 'now' : (v.turn.drawn && i === 0) ? 'done' : ''}">${i + 1} ${t}</span>`).join('');
-    const sub = !v.turn.drawn ? 'deck or discard pile' : p.opened ? 'melding, then discarding' : 'needs 40 to open';
+    const sub = v.turn.drawn && !p.opened ? 'needs 40 to open' : '';
     s = `${who} <span class="steps-inline">${steps}</span> <span class="sub">${sub}</span>`;
   } else if (v.phase === 'roundOver') s = 'Hand over';
   else if (v.phase === 'over') s = 'Match over';
@@ -602,6 +616,7 @@ function announce(prev, v) {
   else if (e.type === 'turn' && !e.handOver) {
     if (e.opened) banner(`${n(e.pid)} opens with ${e.openPoints}!`, 'good');
     else if (e.swaps) banner(`${n(e.pid)} grabbed a joker!`, 'good');
+    else if (e.taken) banner(`${n(e.pid)} stole from the table!`, 'good');
     else if (e.timedOut) banner(`${n(e.pid)} ran out of time`, 'bad');
   }
 }

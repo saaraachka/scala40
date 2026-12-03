@@ -114,3 +114,49 @@ test('a swapped joker must be used and one card must be left to discard', () => 
   sim = simulateTurn(ctx, [{ op: 'swap', meld: 'm1', card: '7Ha' }, { op: 'meld', cards: ['9Sa', '9Ca', 'X1'] }, { op: 'add', meld: 'm1', cards: ['2Da'] }]);
   assert.equal(sim.ok, false);
 });
+
+// ------------------------------------------------------------------ house rules
+
+import { takeFrom, RULESETS } from '../js/game/rules.js';
+const house = RULESETS.house;
+
+test('house rules: runs need 4, sets still 3', () => {
+  assert.equal(analyzeMeld(['5Ha', '6Ha', '7Ha'], { minRun: 4 }).ok, false);
+  assert.equal(analyzeMeld(['5Ha', '6Ha', '7Ha', '8Ha'], { minRun: 4 }).ok, true);
+  assert.equal(analyzeMeld(['5Ha', '6Ha', 'X1', '8Ha'], { minRun: 4 }).ok, true);
+  assert.equal(analyzeMeld(['7Ha', '7Sa', '7Ca'], { minRun: 4 }).ok, true);
+});
+
+test('taking from the table leaves valid melds behind', () => {
+  const set4 = { ...okMeld(['9Ha', '9Sa', '9Ca', '9Da']), id: 'm1', owner: 'p2' };
+  assert.equal(takeFrom(set4, '9Ha', 4).ok, true);
+  const set3 = { ...okMeld(['9Ha', '9Sa', '9Ca']), id: 'm1', owner: 'p2' };
+  assert.equal(takeFrom(set3, '9Ha', 4).ok, false);
+  const run5 = { ...okMeld(['3Sa', '4Sa', '5Sa', '6Sa', '7Sa']), id: 'm2', owner: 'p2' };
+  assert.equal(takeFrom(run5, '7Sa', 4).ok, true);
+  assert.equal(takeFrom(run5, '5Sa', 4).ok, false); // middle split -> 2 + 2
+  const run9 = { ...okMeld(['2Sa', '3Sa', '4Sa', '5Sa', '6Sa', '7Sa', '8Sa', '9Sa', '10Sa']), id: 'm3', owner: 'p2' };
+  const split = takeFrom(run9, '6Sa', 4, 7);
+  assert.equal(split.ok, true);
+  assert.deepEqual(split.melds.map((m) => m.cards.length), [4, 4]);
+  assert.equal(split.melds[1].id, 'm7');
+  const withJoker = { ...okMeld(['3Sa', '4Sa', 'X1', '6Sa', '7Sa']), id: 'm4', owner: 'p2' };
+  assert.equal(takeFrom(withJoker, 'X1', 4).ok, false);
+});
+
+test('taken cards must go into a new meld with a hand card', () => {
+  const melds = [{ ...okMeld(['9Ha', '9Sa', '9Ca', '9Da']), id: 'm1', owner: 'p2' }];
+  const ctx = { pid: 'p1', hand: ['9Hb', '9Sb', '2Ca', '4Da'], melds, opened: true, nextMeldId: 2, took: null, rules: house };
+  let sim = simulateTurn(ctx, [{ op: 'take', meld: 'm1', card: '9Ca' }]);
+  assert.equal(sim.ok, true);
+  assert.match(checkEndOfTurn(ctx, sim, '2Ca'), /took from the table/);
+  sim = simulateTurn(ctx, [{ op: 'take', meld: 'm1', card: '9Ca' }, { op: 'meld', cards: ['9Hb', '9Sb', '9Ca'] }]);
+  assert.equal(checkEndOfTurn(ctx, sim, '2Ca'), null);
+  // Not before opening, and not with classic rules.
+  assert.equal(simulateTurn({ ...ctx, opened: false }, [{ op: 'take', meld: 'm1', card: '9Ca' }]).ok, false);
+  assert.equal(simulateTurn({ ...ctx, rules: RULESETS.classic }, [{ op: 'take', meld: 'm1', card: '9Ca' }]).ok, false);
+  // Can't add a taken card to another meld.
+  const two = [...melds, { ...okMeld(['5Ca', '6Ca', '7Ca', '8Ca']), id: 'm2', owner: 'p2' }];
+  sim = simulateTurn({ ...ctx, melds: two }, [{ op: 'take', meld: 'm2', card: '8Ca' }, { op: 'add', meld: 'm1', cards: ['8Ca'] }]);
+  assert.equal(sim.ok, false);
+});

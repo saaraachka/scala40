@@ -16,13 +16,14 @@ function allCards(s) {
 }
 
 test(`${GAMES} bot matches end with every card accounted for`, () => {
-  const stats = { hands: 0, opens: 0, swaps: 0, takes: 0, timeouts: 0, outs: 0 };
+  const stats = { steals: 0, hands: 0, opens: 0, swaps: 0, takes: 0, timeouts: 0, outs: 0 };
   for (let g = 0; g < GAMES; g++) {
     const rng = seededRng(500 + g);
     const n = 2 + (g % 5);
     let s = createGame();
     for (let i = 1; i <= n; i++) s = addPlayer(s, { id: `b${i}`, name: `B${i}`, bot: 'normal' });
     s = setSetting(s, 'target', g % 4 === 3 ? 0 : 101);
+    s = setSetting(s, 'rules', g % 2 ? 'classic' : 'house');
     s = startGame(s, rng).state;
     let steps = 0;
     while (s.phase !== 'over') {
@@ -43,7 +44,7 @@ test(`${GAMES} bot matches end with every card accounted for`, () => {
         const r = act(s, pid, a, rng);
         assert.equal(r.ok, true, `match ${g}: ${pid} ${JSON.stringify(a)} -> ${r.error}`);
         if (a.type === 'draw' && a.from === 'discard') stats.takes++;
-        if (a.type === 'turn') stats.swaps += a.ops.filter((o) => o.op === 'swap').length;
+        if (a.type === 'turn') { stats.swaps += a.ops.filter((o) => o.op === 'swap').length; stats.steals += a.ops.filter((o) => o.op === 'take').length; }
         if (r.state.lastEvent?.opened) stats.opens++;
         s = r.state;
       }
@@ -51,7 +52,7 @@ test(`${GAMES} bot matches end with every card accounted for`, () => {
         const cards = allCards(s);
         assert.equal(cards.length, 108, `match ${g}: card count`);
         assert.equal(new Set(cards).size, 108, `match ${g}: duplicate card`);
-        for (const m of s.melds) assert.ok(analyzeMeld(m.cards, { type: m.type, pinJoker: m.type === 'run' ? m.jokerRep?.rank : null }).ok, `bad meld ${m.cards}`);
+        for (const m of s.melds) assert.ok(analyzeMeld(m.cards, { type: m.type, pinJoker: m.type === 'run' ? m.jokerRep?.rank : null, minRun: s.settings.rules === 'house' ? 4 : 3 }).ok, `bad meld ${m.cards}`);
       } else {
         stats.hands++;
         if (s.lastEvent.winner) stats.outs++;
@@ -61,6 +62,7 @@ test(`${GAMES} bot matches end with every card accounted for`, () => {
   }
   assert.ok(stats.opens > 0, 'bots never opened');
   assert.ok(stats.takes > 0, 'bots never took the discard');
+  assert.ok(stats.steals > 0, 'bots never took from the table');
   assert.ok(stats.outs > stats.hands * 0.9, `most hands should end with someone going out (${stats.outs}/${stats.hands})`);
   console.log(stats);
 });

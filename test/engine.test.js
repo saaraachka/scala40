@@ -7,6 +7,7 @@ import {
 
 function lobby(n = 2, settings = {}) {
   let s = createGame();
+  s = setSetting(s, 'rules', settings.rules || 'classic');
   for (let i = 1; i <= n; i++) s = addPlayer(s, { id: `p${i}`, name: `P${i}` });
   for (const [k, v] of Object.entries(settings)) s = setSetting(s, k, v);
   return s;
@@ -123,4 +124,11 @@ test('views never leak other hands', () => {
   const pv = playerView(s, 'p1');
   assert.deepEqual(pv.hand, s.hands.p1);
   assert.equal(pv.stockCount, s.stock.length);
+});
+
+test('house rules: no taking the discard until the turn after opening', () => {
+  const s = rigged({ hands: { p1: ['3Ha', '9Sa'], p2: ['4Ha'] }, discard: ['8Ca', '5Da'], settings: { rules: 'house' } });
+  assert.match(act(s, 'p1', { type: 'draw', from: 'discard' }).error, /after you open/);
+  s.opened.p1 = true;
+  assert.equal(act(s, 'p1', { type: 'draw', from: 'discard' }).ok, true);
 });

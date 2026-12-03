@@ -7,6 +7,7 @@ The Italian rummy for playing in person. One shared screen is the **table** (a T
 1. Open `/table/` on the TV screen. It shows a 4-letter room code and a QR code.
 2. Everyone scans the QR code (or opens `/play/` and types the code) and enters a name. Short on people? Tap **＋ Add bot**.
 3. Pick the rules in the lobby:
+   - **Rules**: **House** (the default: runs need 4 cards, and after you open you can take cards off the table) or **Classic** (official Scala 40). See below.
    - **Play to**: 101 (classic), 201 (a longer match) or **One hand**.
    - **Timer**: off, 1 minute, 90 seconds or 2 minutes per turn.
 4. Tap **Start game**. Everyone gets 13 cards; the TV says who goes first.
@@ -25,21 +26,33 @@ The TV never shows anyone's hand.
 
 You plan the whole turn on your phone and nothing is sent until you discard, so you can try things and undo freely. A strip at the top always shows where you are: **1 Draw › 2 Meld › 3 Discard**, with the current step in yellow and finished steps ticked. The TV header shows the same three steps for whoever's turn it is.
 
-1. **Draw.** Tap **Draw from deck**, or **Take** the top discard. The card you drew drops into your hand with a green edge and a **NEW** tag (it keeps that for the rest of your turn), and the Draw step says which card it was. Before you've opened, you may only take the discard if you open with it this turn; if it doesn't work out, **Put it back** and draw from the deck instead.
+1. **Draw.** Tap **Draw from deck**, or **Take** the top discard (House rules: only from the turn after you open). The card you drew drops into your hand with a green edge and a **NEW** tag (it keeps that for the rest of your turn), and the Draw step says which card it was. Before you've opened, you may only take the discard if you open with it this turn; if it doesn't work out, **Put it back** and draw from the deck instead.
 2. **Meld.** Tap cards in your hand to select them (they lift up with a blue edge). A line under the table tells you right away whether they make a valid meld and what it's worth ("✓ run 5♥–8♥ · 26 pts"). Tap **Lay down** to put it on your table.
 3. **Opening meter.** Until you've opened, a bar shows your points so far: **Opening: 27 / 40**.
 4. **Add to the table** (from the turn after you open). Select cards and every meld they'd fit on glows green; tap one to add them. Selecting the real card a joker stands for lets you **swap it for the joker**, which then has to go into a meld that same turn (it's tagged **use it** in your hand).
-5. **Discard** to end your turn: select one card and tap **Discard**. The Discard button only appears when that discard is actually allowed. If it isn't (melds under 40, a swapped joker not used yet, the card you just took), the Discard step stays greyed out and the phone says exactly what's missing.
-6. **↶ Undo** takes back the last thing you staged. **Sort by rank / suit** reorders your hand.
+5. **Take from the table** (House rules, from the turn after you open). With nothing selected, tap a card in any meld on the table to take it. It moves to a "From the table" row above your hand. Select it together with your own cards and lay down a new meld. A set has to keep 3 cards and a run 4, so you can only take a card a meld can spare; the phone tells you if it can't.
+6. **Discard** to end your turn: select one card and tap **Discard**. The Discard button only appears when that discard is actually allowed. If it isn't (melds under 40, a swapped joker not used yet, the card you just took), the Discard step stays greyed out and the phone says exactly what's missing.
+7. **↶ Undo** takes back the last thing you staged. **Sort by rank / suit** reorders your hand.
 
 ## Rules as implemented
 
+There are two rule sets, picked in the lobby. **House rules** (the default) are how Sarah learned it; **Classic** is the official game. Everything below applies to both unless it says otherwise.
+
+| | House | Classic |
+|---|---|---|
+| Shortest run | 4 cards | 3 cards |
+| Shortest set | 3 cards | 3 cards |
+| Take cards off the table | Yes, from the turn after you open | No |
+| Take the top discard | Only from the turn after you open | Any time, but before opening only to open with it that turn |
+
+**Taking from the table (House).** From the turn after you open, you can take cards out of any meld on the table, as long as what's left is still valid: a set keeps at least 3 cards, a run at least 4. Taking from the middle of a long run splits it in two, and each half needs 4+. You can't take a joker (swap the real card in for it instead). Every card you take must go into a new meld that also uses at least one card from your hand, in that same turn; taken cards can't go into your hand or onto another meld.
+
 - **Cards.** Two 52-card decks plus 4 jokers (108 cards). 2 to 6 players, 13 cards each. One card starts the discard pile; the rest is the deck. Each hand, the first player moves one seat to the left.
-- **Melds.** A **set** is 3 or 4 cards of the same rank in different suits (no two of the same suit). A **run** is 3 or more cards of one suit in a row. Aces go low (A-2-3) or high (Q-K-A) but never around the corner (K-A-2).
+- **Melds.** A **set** is 3 or 4 cards of the same rank in different suits (no two of the same suit). A **run** is 4 or more (House) or 3 or more (Classic) cards of one suit in a row. Aces go low (A-2-3) or high (Q-K-A) but never around the corner (K-A-2).
 - **Jokers.** Each meld may hold at most one joker. On the table it keeps standing for the card it replaced.
 - **Points.** In melds, aces are worth 11 (1 in A-2-3), J/Q/K 10, number cards their value; a joker is worth the card it stands for.
 - **Opening.** Your first melds must add up to at least **40 points in one turn**. Only your own new melds count. In the turn you open you can't yet add to other melds or swap jokers; from the next turn on you can lay new melds of any value and add to any meld on the table.
-- **Taking the discard.** Anyone may take the top discard instead of drawing. Before you've opened, you must open with it that same turn (or put it back). You can't discard the card you just took.
+- **Taking the discard.** Instead of drawing you may take the top discard: with House rules only from the turn after you open; with Classic rules any time, but before opening you must open with it that same turn (or put it back). You can't discard the card you just took.
 - **Swapping a joker.** Once you've opened, you can put the real card in place of a joker on the table and take the joker, but you must use that joker in a meld in the same turn.
 - **Discarding.** Every turn ends with a discard, so you always keep one card back. Discarding your last card goes out and ends the hand.
 - **Deck runs out.** The discard pile (minus its top card) is shuffled back in, at most twice per hand. If it runs out after that (rare: usually jokers nobody can place), the hand ends with no winner and everyone counts their cards.

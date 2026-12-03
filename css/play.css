@@ -347,3 +347,11 @@ body { font-size: 16px; }
   40% { transform: translateY(-14px) scale(1.08); opacity: 1; }
   100% { transform: none; }
 }
+
+/* Cards taken off the table this turn (house rules). */
+.loose-row { flex-basis: 100%; display: flex; align-items: flex-end; gap: 4px; padding: 0 0 6px calc(var(--cw) * var(--overlap, 0.3) * -1); }
+.loose-lbl { align-self: center; flex: none; max-width: 90px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #ffb37a; line-height: 1.2; margin-right: 6px; }
+.hand .card.loose { margin-left: 0; box-shadow: 0 0 0 3px #ffb37a, 0 6px 14px rgba(0,0,0,.4); }
+.hand .card.loose .card-tag { background: #ffb37a; }
+.hand .card.loose.sel { box-shadow: 0 0 0 4px #4aa3ff, 0 0 0 7px #ffb37a; }
+.melds .meld .card { cursor: pointer; }

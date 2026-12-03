@@ -3,11 +3,11 @@
 // goes through the same engine checks as a human's.
 
 import { isJoker, rankOf, suitOf, handPoints, SUITS } from '../game/cards.js';
-import { analyzeMeld, simulateTurn, checkEndOfTurn, tryAdd, canSwap, OPEN_POINTS } from '../game/rules.js';
+import { analyzeMeld, simulateTurn, checkEndOfTurn, tryAdd, canSwap, takeFrom, OPEN_POINTS } from '../game/rules.js';
 import { turnContext } from '../game/engine.js';
 
 /** Best set of separate melds the bot can see in a hand (greedy by points). */
-export function findMelds(hand) {
+export function findMelds(hand, minRun = 3) {
   const nat = hand.filter((c) => !isJoker(c));
   const jokers = hand.filter(isJoker);
   const cands = [];
@@ -37,12 +37,12 @@ export function findMelds(hand) {
       for (let r = lo; r <= 14 && at.has(r); r++) {
         if (r === 14 && lo === 1) break;
         run.push(at.get(r));
-        if (run.length >= 3) cands.push(run.slice());
+        if (run.length >= minRun) cands.push(run.slice());
       }
     }
   }
   const scored = cands
-    .map((cards) => ({ cards, r: analyzeMeld(cards) }))
+    .map((cards) => ({ cards, r: analyzeMeld(cards, { minRun }) }))
     .filter((x) => x.r.ok)
     .map((x) => ({ cards: x.r.meld.cards, points: x.r.meld.points }))
     .sort((a, b) => b.points - a.points || b.cards.length - a.cards.length);
@@ -53,14 +53,18 @@ export function findMelds(hand) {
     melds.push(m);
     m.cards.forEach((c) => used.add(c));
   }
-  // Each joker completes the best pair left over.
+  // Each joker completes the best pair (or, with 4-card runs, the best trio) left over.
   for (const j of jokers) {
     const left = nat.filter((c) => !used.has(c));
     let best = null;
+    const consider = (cards) => {
+      const r = analyzeMeld([...cards, j], { minRun });
+      if (r.ok && (!best || r.meld.points > best.points)) best = { cards: r.meld.cards, points: r.meld.points };
+    };
     for (let i = 0; i < left.length; i++) {
       for (let k = i + 1; k < left.length; k++) {
-        const r = analyzeMeld([left[i], left[k], j]);
-        if (r.ok && (!best || r.meld.points > best.points)) best = { cards: r.meld.cards, points: r.meld.points };
+        consider([left[i], left[k]]);
+        if (minRun > 3) for (let m = k + 1; m < left.length; m++) consider([left[i], left[k], left[m]]);
       }
     }
     if (best) {
@@ -104,7 +108,8 @@ function plan(ctx) {
     if (!r.ok || r.hand.length < 1) { ops.pop(); return false; }
     return true;
   };
-  const melds = findMelds(ctx.hand);
+  const minRun = ctx.rules?.minRun ?? 3;
+  const melds = findMelds(ctx.hand, minRun);
   if (!ctx.opened) {
     let chosen = melds.slice();
     // Never meld every last card: one has to be left to discard.
@@ -122,8 +127,35 @@ function plan(ctx) {
     const r = sim();
     for (const c of r.hand) {
       if (isJoker(c)) continue;
-      const target = r.melds.find((m) => tryAdd(m, [c]).ok);
+      const target = r.melds.find((m) => tryAdd(m, [c], minRun).ok);
       if (target && tryOp({ op: 'add', meld: target.id, cards: [c] })) { changed = true; break; }
+    }
+  }
+  // House rules: borrow a card from the table to finish a pair (or trio) in hand.
+  if (ctx.rules?.steal) {
+    for (let found = true; found;) {
+      found = false;
+      const r = sim();
+      const hand = r.hand.filter((c) => !isJoker(c));
+      if (hand.length < 3) break; // keep at least one card to discard
+      outer: for (const m of r.melds) {
+        for (const t of m.cards) {
+          if (isJoker(t) || !takeFrom(m, t, minRun, r.nextMeldId).ok) continue;
+          for (let i = 0; i < hand.length; i++) {
+            for (let k = i + 1; k < hand.length; k++) {
+              const groups = [[hand[i], hand[k], t]];
+              if (minRun > 3) for (let q = k + 1; q < hand.length; q++) groups.push([hand[i], hand[k], hand[q], t]);
+              for (const g of groups) {
+                if (g.length - 1 >= r.hand.length) continue;
+                if (!analyzeMeld(g, { minRun }).ok) continue;
+                ops.push({ op: 'take', meld: m.id, card: t });
+                if (tryOp({ op: 'meld', cards: g })) { found = true; break outer; }
+                ops.pop();
+              }
+            }
+          }
+        }
+      }
     }
   }
   // Win a joker back when it can be put straight to use.
@@ -136,7 +168,7 @@ function plan(ctx) {
     ops.push({ op: 'swap', meld: m.id, card: c });
     const after = sim();
     const joker = after.swapped[after.swapped.length - 1];
-    const home = after.ok && after.melds.find((x) => x.id !== m.id && tryAdd(x, [joker]).ok);
+    const home = after.ok && after.melds.find((x) => x.id !== m.id && tryAdd(x, [joker], minRun).ok);
     if (home) {
       ops.push({ op: 'add', meld: home.id, cards: [joker] });
       const fin = sim();
@@ -154,7 +186,7 @@ export function chooseBotAction(s, pid) {
   const ctx = turnContext(s, pid);
   if (!s.turn.drawn) {
     const top = s.discard[s.discard.length - 1];
-    if (top) {
+    if (top && (ctx.opened || ctx.rules.discardBeforeOpen)) {
       const withTop = { ...ctx, hand: [...ctx.hand, top], took: top };
       const p = plan(withTop);
       if (p.ops?.length) {

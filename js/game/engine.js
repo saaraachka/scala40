@@ -11,7 +11,7 @@
 // Rules as implemented are listed in README.md.
 
 import { makeDeck, shuffle, handPoints, cardLabel, isCardId, isJoker } from './cards.js';
-import { simulateTurn, checkEndOfTurn, OPEN_POINTS } from './rules.js';
+import { simulateTurn, checkEndOfTurn, rulesFor, RULESETS, OPEN_POINTS } from './rules.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -20,9 +20,13 @@ export const NOT_OPENED_PENALTY = 100;
 export const MAX_REFILLS = 2; // the discard pile is shuffled back in at most this often per hand
 export const TARGET_OPTIONS = [101, 201, 0]; // 0 = one hand only
 export const TIMER_OPTIONS = [0, 60, 90, 120]; // seconds per turn; 0 = off
+export const RULE_OPTIONS = ['house', 'classic'];
 
 export function timerLabel(t) {
   return t ? (t % 60 === 0 ? `${t / 60} min` : `${t}s`) : 'Off';
+}
+export function rulesLabel(r) {
+  return rulesFor(r).name;
 }
 export function targetLabel(t) {
   return t ? `Out at ${t}` : 'One hand';
@@ -37,7 +41,7 @@ export function createGame() {
   return {
     phase: 'lobby', // lobby | playing | roundOver | over
     players: [], // {id, name, bot}
-    settings: { target: 101, timer: 0 },
+    settings: { rules: 'house', target: 101, timer: 0 },
     wins: {}, // pid -> matches won
     matchNumber: 0,
     round: 0,
@@ -72,7 +76,10 @@ export function removePlayer(state, id) {
 
 export function setSetting(state, key, value) {
   const s = clone(state);
-  if (key === 'target') {
+  if (key === 'rules') {
+    if (s.phase !== 'lobby' || !RULE_OPTIONS.includes(value)) return state;
+    s.settings.rules = value;
+  } else if (key === 'target') {
     if (s.phase !== 'lobby' || !TARGET_OPTIONS.includes(Number(value))) return state;
     s.settings.target = Number(value);
   } else if (key === 'timer') {
@@ -178,6 +185,7 @@ export function turnContext(s, pid) {
     opened: !!s.opened[pid],
     nextMeldId: s.nextMeldId,
     took: s.turn?.pid === pid && s.turn.from === 'discard' ? s.turn.card : null,
+    rules: rulesFor(s.settings.rules),
   };
 }
 
@@ -198,6 +206,9 @@ export function act(state, pid, action, rng = Math.random) {
       if (t.drawn) return fail(state, 'You already drew this turn.');
       if (action.from === 'discard') {
         if (!s.discard.length) return fail(state, 'The discard pile is empty.');
+        if (!rulesFor(s.settings.rules).discardBeforeOpen && !s.opened[pid]) {
+          return fail(state, 'You can take from the discard pile starting the turn after you open. Draw from the deck.');
+        }
         const card = s.discard.pop();
         s.hands[pid].push(card);
         Object.assign(t, { drawn: true, from: 'discard', card });
@@ -243,9 +254,10 @@ export function act(state, pid, action, rng = Math.random) {
       s.discard.push(action.discard);
       const added = ops.filter((o) => o.op === 'add').reduce((n, o) => n + o.cards.length, 0);
       const swaps = ops.filter((o) => o.op === 'swap').length;
+      const taken = ops.filter((o) => o.op === 'take').length;
       const ev = {
         type: 'turn', pid, discard: action.discard, newMelds: sim.newMelds, touched: [...sim.touched],
-        added, swaps, opened: justOpened, openPoints: justOpened ? sim.openPoints : 0, timedOut: !!action.timedOut,
+        added, swaps, taken, opened: justOpened, openPoints: justOpened ? sim.openPoints : 0, timedOut: !!action.timedOut,
       };
       if (!s.hands[pid].length) {
         endHand(s, pid, ev);
@@ -275,9 +287,9 @@ export function cleanOps(ops) {
       const x = { op: o.op, cards: o.cards.slice() };
       if (o.op === 'add') { if (typeof o.meld !== 'string') return null; x.meld = o.meld; }
       outOps.push(x);
-    } else if (o.op === 'swap') {
+    } else if (o.op === 'swap' || o.op === 'take') {
       if (typeof o.meld !== 'string' || !isCardId(o.card)) return null;
-      outOps.push({ op: 'swap', meld: o.meld, card: o.card });
+      outOps.push({ op: o.op, meld: o.meld, card: o.card });
     } else return null;
   }
   return outOps;
@@ -418,4 +430,4 @@ export function restoreGame(saved) {
   return s;
 }
 
-export { OPEN_POINTS, cardLabel };
+export { OPEN_POINTS, RULESETS, rulesFor, cardLabel };

@@ -28,6 +28,10 @@
       <ul id="lobbyPlayers" class="lobby-players"></ul>
       <button id="addBotBtn" class="btn ghost add-bot">＋ Add bot</button>
       <div class="setting">
+        <span>Rules<small class="setting-help" id="rulesHelp"></small></span>
+        <div id="rulesOptions" class="seg" role="radiogroup" aria-label="Rules"></div>
+      </div>
+      <div class="setting">
         <span>Play to<small class="setting-help">Reach this many penalty points and you're out. Last player left wins.</small></span>
         <div id="targetOptions" class="seg" role="radiogroup" aria-label="Play to"></div>
       </div>
@@ -79,7 +83,7 @@
     <aside class="side">
       <h4>Players <span id="targetTag" class="muted"></span></h4>
       <div id="sideSeats" class="side-seats"></div>
-      <div class="legend">Open with <b>40</b> points · aces 11 (or 1 in A-2-3) · J Q K 10</div>
+      <div id="legend" class="legend"></div>
     </aside>
     <div id="netStatus" class="net-status" hidden></div>
   </section>

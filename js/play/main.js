@@ -11,8 +11,8 @@ import { transportFromUrl } from '../net/transports.js';
 import { diagnose } from './diagnose.js';
 import { joinRoom, normalizeCode } from '../net/room.js';
 import { cardLabel, sortBySuit, sortByRank, isJoker } from '../game/cards.js';
-import { analyzeMeld, simulateTurn, checkEndOfTurn, tryAdd, canSwap, meldName, jokerStandsFor, OPEN_POINTS } from '../game/rules.js';
-import { timerLabel } from '../game/engine.js';
+import { analyzeMeld, simulateTurn, checkEndOfTurn, tryAdd, canSwap, meldName, jokerStandsFor, rulesFor, OPEN_POINTS } from '../game/rules.js';
+import { timerLabel, rulesLabel } from '../game/engine.js';
 import { cardHtml, meldHtml, escapeHtml, BOT_ICON } from '../ui/card-view.js';
 
 const params = new URLSearchParams(location.search);
@@ -187,14 +187,21 @@ const myPlay = () => isMyTurn(S) && S.turn.drawn;
 const opened = () => !!me()?.opened;
 const took = () => (myPlay() && S.turn.from === 'discard' ? S.turn.card : null);
 
+const rules = () => rulesFor(S?.settings?.rules);
+const minRun = () => rules().minRun;
+/** House rules: you may take cards off the table this turn. */
+const canSteal = () => myPlay() && opened() && rules().steal;
+/** May you take the top discard right now? */
+const canTakeDiscard = () => myDraw() && !!S.discardTop && (opened() || rules().discardBeforeOpen);
+
 function ctx() {
-  return { pid: S.you, hand: S.hand || [], melds: S.melds || [], opened: opened(), nextMeldId: S.nextMeldId, took: took() };
+  return { pid: S.you, hand: S.hand || [], melds: S.melds || [], opened: opened(), nextMeldId: S.nextMeldId, took: took(), rules: rules() };
 }
 
 /** The table as it would look with your planned moves (or as it is). */
 function preview() {
   if (!S || S.phase !== 'playing') return null;
-  if (!myPlay()) return { ok: true, hand: S.hand || [], melds: S.melds || [], openPoints: 0, swapped: [], touched: new Set(), newMelds: [] };
+  if (!myPlay()) return { ok: true, hand: S.hand || [], loose: [], melds: S.melds || [], openPoints: 0, swapped: [], touched: new Set(), newMelds: [] };
   return simulateTurn(ctx(), ops);
 }
 
@@ -203,7 +210,8 @@ function syncPlan() {
   if (!myPlay() || opsKey !== turnKey()) { ops = []; choice = null; }
   opsKey = turnKey();
   if (ops.length && !simulateTurn(ctx(), ops).ok) { ops = []; choice = null; }
-  const hand = preview()?.hand || S.hand || [];
+  const pv = preview();
+  const hand = [...(pv?.hand || S.hand || []), ...(pv?.loose || [])];
   sel = sel.filter((c) => hand.includes(c));
 }
 
@@ -267,6 +275,7 @@ function stage(op) {
   message = null;
   cue({ sound: 'snap', haptic: 'tick' });
   if (op.op === 'swap') say(`Joker's yours. Use it in a meld this turn.`);
+  if (op.op === 'take') say(`Took ${cardLabel(op.card)}. Use it in a new meld with your own cards.`);
   render();
 }
 
@@ -289,7 +298,7 @@ function renderLobby() {
   $('waitText').textContent = S.players.length < 2 ? 'Waiting for more players…' : 'Waiting for the table to start the game…';
   $('waitPlayers').innerHTML = S.players.map((p) => `<li class="${p.id === S.you ? 'me' : ''}">${p.bot ? BOT_ICON : '<span class="dot on"></span>'}${escapeHtml(p.name)}${p.id === S.you ? ' <small class="muted">(you)</small>' : ''}<span class="right">${p.wins ? `${p.wins} win${p.wins === 1 ? '' : 's'}` : ''}</span></li>`).join('');
   const st = S.settings;
-  $('waitRules').textContent = `${st.target ? `Play to ${st.target}` : 'One hand'} · timer ${timerLabel(st.timer).toLowerCase()} · open with ${OPEN_POINTS}`;
+  $('waitRules').textContent = `${rulesLabel(st.rules)} · ${st.target ? `play to ${st.target}` : 'one hand'} · timer ${timerLabel(st.timer).toLowerCase()} · open with ${OPEN_POINTS}`;
 }
 
 function renderOver() {
@@ -360,6 +369,7 @@ function renderSteps(pv) {
   const step = myDraw() ? 'draw' : discardReady ? 'discard' : 'meld';
   let meldSub = 'optional';
   if (myPlay() && !opened()) meldSub = pv.openPoints ? `${pv.openPoints} / ${OPEN_POINTS}` : `need ${OPEN_POINTS}`;
+  else if (myPlay() && pv.loose?.length) meldSub = 'use taken card';
   else if (myPlay() && ops.length) meldSub = `${ops.length} move${ops.length === 1 ? '' : 's'}`;
   const discSub = myDraw() ? 'ends turn' : end.ok ? (discardReady ? 'tap Discard' : 'pick 1 card') : 'not yet';
   const pill = (key, n, label, sub, state) => `<div class="step ${state}"><span class="num">${state === 'done' ? '✓' : n}</span><span class="txt"><b>${label}</b><small>${escapeHtml(sub)}</small></span></div>`;
@@ -391,17 +401,20 @@ function renderOthers() {
 
 function renderPiles() {
   const top = S.discardTop;
-  const canTake = myDraw() && top && !sentAt;
+  const canTake = canTakeDiscard() && !sentAt;
+  const takeNote = myDraw() && top && !canTake ? 'After you open' : null;
   $('piles').innerHTML = `<button class="pile-btn deck ${myDraw() ? 'live' : ''}" data-do="draw" ${myDraw() && !sentAt ? '' : 'disabled'}><span class="mini-back"></span><span><b>Deck</b><small>${S.stockCount} cards</small></span></button>`
-    + `<button class="pile-btn disc ${canTake ? 'live' : ''}" data-do="take" ${canTake ? '' : 'disabled'}>${top ? cardHtml(top) : '<span class="mini-empty"></span>'}<span><b>Discard</b><small>${canTake ? (opened() ? 'Tap to take' : 'Take only to open with it') : `${S.discardCount} card${S.discardCount === 1 ? '' : 's'}`}</small></span></button>`;
+    + `<button class="pile-btn disc ${canTake ? 'live' : ''}" data-do="take" ${canTake ? '' : 'disabled'}>${top ? cardHtml(top) : '<span class="mini-empty"></span>'}<span><b>Discard</b><small>${canTake ? (opened() ? 'Tap to take' : 'Take only to open with it') : takeNote || `${S.discardCount} card${S.discardCount === 1 ? '' : 's'}`}</small></span></button>`;
 }
 
 /** Which melds the selected cards could go on (only once you're open). */
 function targetsFor(melds) {
   const out = new Map();
   if (!myPlay() || !opened() || !sel.length) return out;
+  const loose = preview()?.loose || [];
+  if (sel.some((c) => loose.includes(c))) return out; // table cards only go into new melds
   for (const m of melds) {
-    const add = tryAdd(m, sel).ok;
+    const add = tryAdd(m, sel, minRun()).ok;
     const swap = sel.length === 1 && canSwap(m, sel[0]);
     if (add || swap) out.set(m.id, { add, swap });
   }
@@ -419,7 +432,7 @@ function renderMelds(pv) {
   const base = cards <= 12 ? vw / 8.5 : cards <= 24 ? vw / 10.5 : vw / 13;
   $('melds').style.setProperty('--cw', `${Math.round(Math.max(28, Math.min(52, base)))}px`);
   if (!melds.length) {
-    $('melds').innerHTML = `<div class="table-empty">No melds on the table yet.<br><small>Sets: 3–4 of a rank, all different suits. Runs: 3+ in a row, one suit. Open with ${OPEN_POINTS} points.</small></div>`;
+    $('melds').innerHTML = `<div class="table-empty">No melds on the table yet.<br><small>Sets: 3–4 of a rank, all different suits. Runs: ${minRun()}+ in a row, one suit. Open with ${OPEN_POINTS} points.</small></div>`;
     return;
   }
   const owners = S.order.filter((pid) => melds.some((m) => m.owner === pid));
@@ -444,7 +457,7 @@ function renderInfo(pv = preview()) {
     bits.push(`<div class="meter ${pts >= OPEN_POINTS ? 'full' : ''}"><i style="width:${pct}%"></i><span>Opening: <b>${pts}</b> / ${OPEN_POINTS}${pts >= OPEN_POINTS ? ' ✓' : ''}</span></div>`);
   }
   if (sel.length >= 2) {
-    const r = analyzeMeld(sel);
+    const r = analyzeMeld(sel, { minRun: minRun() });
     if (r.ok) bits.push(`<span class="good">✓ ${escapeHtml(meldName(r.meld))} · ${r.meld.points} pts${r.meld.jokerRep ? ` · joker = ${escapeHtml(jokerStandsFor(r.meld))}` : ''}</span>`);
     else if (sel.length >= 3) bits.push(`<span class="warn">${escapeHtml(r.error)}</span>`);
     else bits.push(`<span class="note">Pick at least 3 cards for a meld</span>`);
@@ -453,6 +466,10 @@ function renderInfo(pv = preview()) {
     const fits = opened() && targetsFor(pv.melds).size;
     if (err) bits.push(`<span class="warn">Can’t discard yet: ${escapeHtml(err)}</span>`);
     else if (fits) bits.push('<span class="note">Tap a glowing meld to add it, or discard it</span>');
+  } else if (myPlay() && !sel.length && pv.loose?.length) {
+    bits.push(`<span class="warn">Pick the card${pv.loose.length > 1 ? 's' : ''} from the table plus your own to make a new meld</span>`);
+  } else if (myPlay() && !sel.length && canSteal() && !ops.length) {
+    bits.push(`<span class="note">Tip: tap a card on the table to take it (sets keep 3, runs keep ${minRun()})</span>`);
   } else if (myPlay() && !sel.length) {
     const end = endTurnState(pv);
     if (!end.ok && end.why && (ops.length || took())) bits.push(`<span class="warn">${escapeHtml(end.why)}</span>`);
@@ -482,7 +499,11 @@ function renderHand(pv) {
   const tk = took();
   const swapped = new Set(pv.swapped || []);
   const drew = myPlay() ? S.drew : null;
-  handEl.innerHTML = sorted.map((c) => cardHtml(c, {
+  const loose = pv.loose || [];
+  const looseHtml = loose.length
+    ? `<div class="loose-row"><span class="loose-lbl">From the table · use in a new meld</span>${loose.map((c) => cardHtml(c, { cls: `loose ${sel.includes(c) ? 'sel' : ''}`, tag: 'table' })).join('')}</div>`
+    : '';
+  handEl.innerHTML = looseHtml + sorted.map((c) => cardHtml(c, {
     cls: [sel.includes(c) ? 'sel' : '', c === drew ? `just-drew ${drew !== lastDrewShown ? 'pop' : ''}` : ''].join(' '),
     tag: c === tk ? 'taken' : c === drew ? 'new' : swapped.has(c) ? 'use it' : '',
   })).join('');
@@ -495,14 +516,14 @@ function renderActions(pv) {
   if (busy) btns.push('<div class="waiting">Sending…</div>');
   else if (myDraw()) {
     btns.push('<button class="btn primary" data-do="draw">Draw from deck</button>');
-    if (S.discardTop) btns.push(`<button class="btn take" data-do="take">Take ${cardLabel(S.discardTop)}</button>`);
+    if (canTakeDiscard()) btns.push(`<button class="btn take" data-do="take">Take ${cardLabel(S.discardTop)}</button>`);
   } else if (myPlay()) {
     if (choice) {
       btns.push(`<button class="btn primary" data-do="choiceAdd">Add ${cardLabel(sel[0])}</button>`);
       btns.push(`<button class="btn transfer" data-do="choiceSwap">Swap for joker</button>`);
       btns.push('<button class="btn ghost" data-do="choiceCancel">✕</button>');
     } else {
-      const r = sel.length >= 3 ? analyzeMeld(sel) : null;
+      const r = sel.length >= 3 ? analyzeMeld(sel, { minRun: minRun() }) : null;
       const end = endTurnState(pv);
       if (r?.ok) btns.push(`<button class="btn primary" data-do="meld">Lay down · ${r.meld.points}</button>`);
       if (sel.length === 1 && !discardError(sel[0])) btns.push(`<button class="btn done" data-do="discard">Discard ${cardLabel(sel[0])}<small>ends turn</small></button>`);
@@ -554,12 +575,17 @@ $('hand').addEventListener('click', (e) => {
 $('melds').addEventListener('click', (e) => {
   const el = e.target.closest('.meld[data-meld]');
   if (!el || !myPlay() || sentAt) return;
-  if (!sel.length) return say('Pick cards from your hand first, then tap a meld to add them.');
+  if (!sel.length) {
+    const cardEl = e.target.closest('.card[data-card]');
+    if (canSteal() && cardEl) return stage({ op: 'take', meld: el.dataset.meld, card: cardEl.dataset.card });
+    if (rules().steal && !opened()) return say('From the turn after you open, you can tap a card on the table to take it.');
+    return say('Pick cards from your hand first, then tap a meld to add them.');
+  }
   if (!opened()) return say('You can add to melds on the table from your next turn, once you’ve opened.', 'err');
   const id = el.dataset.meld;
   const m = preview().melds.find((x) => x.id === id);
   if (!m) return;
-  const add = tryAdd(m, sel);
+  const add = tryAdd(m, sel, minRun());
   const swap = sel.length === 1 && canSwap(m, sel[0]);
   if (add.ok && swap) { choice = { meld: id }; return render(); }
   if (swap) return stage({ op: 'swap', meld: id, card: sel[0] });
@@ -573,7 +599,7 @@ document.addEventListener('click', (e) => {
   if (!b || !S || sentAt || b.disabled) return;
   switch (b.dataset.do) {
     case 'draw': if (myDraw()) send({ type: 'draw', from: 'stock' }); return;
-    case 'take': if (myDraw()) send({ type: 'draw', from: 'discard' }); return;
+    case 'take': if (canTakeDiscard()) send({ type: 'draw', from: 'discard' }); return;
     case 'putBack': sel = []; return send({ type: 'putBack' });
     case 'meld': return stage({ op: 'meld', cards: sel.slice() });
     case 'undo':
