@@ -406,6 +406,8 @@ export function playerView(s, pid) {
   const v = publicView(s);
   v.you = pid;
   if (s.phase !== 'lobby' && s.hands?.[pid]) v.hand = s.hands[pid].slice();
+  // The card you just drew, so your phone can point it out (only you see it).
+  v.drew = s.phase === 'playing' && s.turn?.pid === pid && s.turn.drawn ? s.turn.card : null;
   return v;
 }
 

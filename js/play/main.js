@@ -51,6 +51,7 @@ let choice = null; // a meld where your card could be added OR swapped for the j
 let message = null; // {text, tone}
 let messageTimer = null;
 let sentAt = 0; // a move is on its way to the table
+let lastDrewShown = null; // so the drawn card only bounces once
 
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
@@ -227,7 +228,8 @@ function say(text, tone = 'note', ms = 4000) {
 function noticeFromEvent(prev, v) {
   const e = v.lastEvent;
   if (!prev || !e || e.seq === prev.lastEvent?.seq || v.phase !== 'playing') return;
-  if (e.type === 'deal') say(e.pid === v.you ? 'New hand: you go first.' : `New hand: ${nameOf(e.pid)} goes first.`);
+  if (e.type === 'draw' && e.pid === v.you && v.drew) say(`You drew ${cardLabel(v.drew)}. It's marked NEW in your hand.`);
+  else if (e.type === 'deal') say(e.pid === v.you ? 'New hand: you go first.' : `New hand: ${nameOf(e.pid)} goes first.`);
   else if (e.type === 'turn' && e.pid !== v.you && e.opened) say(`${nameOf(e.pid)} opened with ${e.openPoints}.`);
   else if (e.type === 'turn' && e.pid === v.you && e.timedOut) say('Time ran out: a card was drawn and discarded for you.', 'err', 6000);
   else if (e.type === 'turn' && e.pid === v.you && e.opened) say(`You opened with ${e.openPoints}! From your next turn you can add to any meld.`, 'note', 6000);
@@ -365,7 +367,7 @@ function renderSteps(pv) {
   const at = order.indexOf(step);
   const st = (k) => (order.indexOf(k) < at ? 'done' : k === step ? 'now' : '');
   el.className = 'steps';
-  el.innerHTML = pill('draw', 1, 'Draw', myDraw() ? 'deck or discard' : S.turn.from === 'discard' ? `took ${cardLabel(S.turn.card)}` : 'done', st('draw'))
+  el.innerHTML = pill('draw', 1, 'Draw', myDraw() ? 'deck or discard' : S.drew ? `${S.turn.from === 'discard' ? 'took' : 'got'} ${cardLabel(S.drew)}` : 'done', st('draw'))
     + '<span class="arrow">›</span>'
     + pill('meld', 2, 'Meld', meldSub, st('meld'))
     + '<span class="arrow">›</span>'
@@ -479,10 +481,12 @@ function renderHand(pv) {
   }
   const tk = took();
   const swapped = new Set(pv.swapped || []);
+  const drew = myPlay() ? S.drew : null;
   handEl.innerHTML = sorted.map((c) => cardHtml(c, {
-    cls: sel.includes(c) ? 'sel' : '',
-    tag: c === tk ? 'taken' : swapped.has(c) ? 'use it' : '',
+    cls: [sel.includes(c) ? 'sel' : '', c === drew ? `just-drew ${drew !== lastDrewShown ? 'pop' : ''}` : ''].join(' '),
+    tag: c === tk ? 'taken' : c === drew ? 'new' : swapped.has(c) ? 'use it' : '',
   })).join('');
+  lastDrewShown = drew;
 }
 
 function renderActions(pv) {

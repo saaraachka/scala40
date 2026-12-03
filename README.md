@@ -25,7 +25,7 @@ The TV never shows anyone's hand.
 
 You plan the whole turn on your phone and nothing is sent until you discard, so you can try things and undo freely. A strip at the top always shows where you are: **1 Draw › 2 Meld › 3 Discard**, with the current step in yellow and finished steps ticked. The TV header shows the same three steps for whoever's turn it is.
 
-1. **Draw.** Tap **Draw from deck**, or **Take** the top discard. Before you've opened, you may only take the discard if you open with it this turn; if it doesn't work out, **Put it back** and draw from the deck instead.
+1. **Draw.** Tap **Draw from deck**, or **Take** the top discard. The card you drew drops into your hand with a green edge and a **NEW** tag (it keeps that for the rest of your turn), and the Draw step says which card it was. Before you've opened, you may only take the discard if you open with it this turn; if it doesn't work out, **Put it back** and draw from the deck instead.
 2. **Meld.** Tap cards in your hand to select them (they lift up with a blue edge). A line under the table tells you right away whether they make a valid meld and what it's worth ("✓ run 5♥–8♥ · 26 pts"). Tap **Lay down** to put it on your table.
 3. **Opening meter.** Until you've opened, a bar shows your points so far: **Opening: 27 / 40**.
 4. **Add to the table** (from the turn after you open). Select cards and every meld they'd fit on glows green; tap one to add them. Selecting the real card a joker stands for lets you **swap it for the joker**, which then has to go into a meld that same turn (it's tagged **use it** in your hand).

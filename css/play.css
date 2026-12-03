@@ -336,3 +336,14 @@ body { font-size: 16px; }
 .step.locked { opacity: 0.55; }
 .step.locked .num::after { content: ""; }
 .steps .arrow { flex: none; color: var(--ink-dim); font-weight: 900; }
+
+/* The card you just drew: green edge + "NEW" tag for the rest of your turn. */
+.hand .card.just-drew { box-shadow: 0 0 0 3px var(--good), 0 0 16px rgba(61, 220, 132, 0.6); z-index: 1; }
+.hand .card.just-drew .card-tag { background: var(--good); color: #062b18; }
+.hand .card.just-drew.sel { box-shadow: 0 0 0 4px #4aa3ff, 0 0 0 7px var(--good), 0 10px 22px rgba(0, 0, 0, 0.45); }
+.hand .card.just-drew.pop { animation: drew-pop 0.9s ease-out; }
+@keyframes drew-pop {
+  0% { transform: translateY(-40px) scale(1.2); opacity: 0; }
+  40% { transform: translateY(-14px) scale(1.08); opacity: 1; }
+  100% { transform: none; }
+}
