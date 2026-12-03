@@ -1,0 +1,12 @@
+{
+  "name": "scala40",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scala 40 (Italian rummy) for the living room: one shared TV screen plus phones as private hands.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "node scripts/serve.js"
+  },
+  "license": "MIT"
+}

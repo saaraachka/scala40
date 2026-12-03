@@ -1,0 +1,12 @@
+{
+  "name": "Scala 40",
+  "short_name": "Scala 40",
+  "description": "Scala 40 for the living room: one shared table screen, phones as your hand.",
+  "start_url": "./table/",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0f3b3a",
+  "theme_color": "#0f3b3a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
