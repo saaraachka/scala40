@@ -233,6 +233,24 @@ function noticeFromEvent(prev, v) {
   else if (e.type === 'turn' && e.pid === v.you && e.opened) say(`You opened with ${e.openPoints}! From your next turn you can add to any meld.`, 'note', 6000);
 }
 
+/** Why `card` can't be discarded right now (null = it can). */
+function discardError(card) {
+  if (!myPlay()) return 'It’s not your turn.';
+  const c = ctx();
+  return checkEndOfTurn(c, simulateTurn(c, ops), card);
+}
+
+/** Can you end your turn at all with what you've planned? If not, why not. */
+function endTurnState(pv) {
+  if (!myPlay() || !pv?.ok) return { ok: false, why: '' };
+  const tk = took();
+  const errs = pv.hand.map((card) => discardError(card));
+  if (errs.some((e) => !e)) return { ok: true, why: '' };
+  // Prefer a reason about the turn itself over "you can't throw back the card you took".
+  const i = pv.hand.findIndex((card) => card !== tk);
+  return { ok: false, why: errs[i >= 0 ? i : 0] || '' };
+}
+
 function stage(op) {
   ops.push(op);
   const r = simulateTurn(ctx(), ops);
@@ -316,6 +334,7 @@ function renderGame() {
   $('turnText').textContent = title;
   $('subText').textContent = sub;
 
+  renderSteps(pv);
   renderOthers();
   renderPiles();
   renderMelds(pv);
@@ -323,6 +342,34 @@ function renderGame() {
   renderHand(pv);
   renderActions(pv);
   renderTimer();
+}
+
+/** Draw → Meld → Discard, with where you are right now. */
+function renderSteps(pv) {
+  const el = $('steps');
+  if (!isMyTurn(S) || me()?.out) {
+    const who = S.turn ? nameOf(S.turn.pid) : '';
+    el.className = 'steps idle';
+    el.innerHTML = S.turn ? `<span class="idle-txt"><b>${escapeHtml(who)}</b> is ${S.turn.drawn ? 'playing' : 'drawing'}</span>` : '';
+    return;
+  }
+  const end = endTurnState(pv);
+  const discardReady = myPlay() && sel.length === 1 && !discardError(sel[0]);
+  const step = myDraw() ? 'draw' : discardReady ? 'discard' : 'meld';
+  let meldSub = 'optional';
+  if (myPlay() && !opened()) meldSub = pv.openPoints ? `${pv.openPoints} / ${OPEN_POINTS}` : `need ${OPEN_POINTS}`;
+  else if (myPlay() && ops.length) meldSub = `${ops.length} move${ops.length === 1 ? '' : 's'}`;
+  const discSub = myDraw() ? 'ends turn' : end.ok ? (discardReady ? 'tap Discard' : 'pick 1 card') : 'not yet';
+  const pill = (key, n, label, sub, state) => `<div class="step ${state}"><span class="num">${state === 'done' ? '✓' : n}</span><span class="txt"><b>${label}</b><small>${escapeHtml(sub)}</small></span></div>`;
+  const order = ['draw', 'meld', 'discard'];
+  const at = order.indexOf(step);
+  const st = (k) => (order.indexOf(k) < at ? 'done' : k === step ? 'now' : '');
+  el.className = 'steps';
+  el.innerHTML = pill('draw', 1, 'Draw', myDraw() ? 'deck or discard' : S.turn.from === 'discard' ? `took ${cardLabel(S.turn.card)}` : 'done', st('draw'))
+    + '<span class="arrow">›</span>'
+    + pill('meld', 2, 'Meld', meldSub, st('meld'))
+    + '<span class="arrow">›</span>'
+    + pill('discard', 3, 'Discard', discSub, `${st('discard')} ${myPlay() && !end.ok ? 'locked' : ''}`);
 }
 
 function renderOthers() {
@@ -399,10 +446,14 @@ function renderInfo(pv = preview()) {
     if (r.ok) bits.push(`<span class="good">✓ ${escapeHtml(meldName(r.meld))} · ${r.meld.points} pts${r.meld.jokerRep ? ` · joker = ${escapeHtml(jokerStandsFor(r.meld))}` : ''}</span>`);
     else if (sel.length >= 3) bits.push(`<span class="warn">${escapeHtml(r.error)}</span>`);
     else bits.push(`<span class="note">Pick at least 3 cards for a meld</span>`);
-  } else if (myPlay() && sel.length === 1 && opened() && targetsFor(pv.melds).size) {
-    bits.push('<span class="note">Tap a glowing meld to add it, or discard it</span>');
-  } else if (myPlay() && !sel.length && pv?.swapped?.some((j) => pv.hand.includes(j))) {
-    bits.push('<span class="warn">Use the joker you took in a meld this turn</span>');
+  } else if (myPlay() && sel.length === 1) {
+    const err = discardError(sel[0]);
+    const fits = opened() && targetsFor(pv.melds).size;
+    if (err) bits.push(`<span class="warn">Can’t discard yet: ${escapeHtml(err)}</span>`);
+    else if (fits) bits.push('<span class="note">Tap a glowing meld to add it, or discard it</span>');
+  } else if (myPlay() && !sel.length) {
+    const end = endTurnState(pv);
+    if (!end.ok && end.why && (ops.length || took())) bits.push(`<span class="warn">${escapeHtml(end.why)}</span>`);
   }
   el.innerHTML = bits.join('');
 }
@@ -448,12 +499,20 @@ function renderActions(pv) {
       btns.push('<button class="btn ghost" data-do="choiceCancel">✕</button>');
     } else {
       const r = sel.length >= 3 ? analyzeMeld(sel) : null;
+      const end = endTurnState(pv);
       if (r?.ok) btns.push(`<button class="btn primary" data-do="meld">Lay down · ${r.meld.points}</button>`);
-      if (sel.length === 1) btns.push(`<button class="btn done" data-do="discard">Discard ${cardLabel(sel[0])}<small>ends turn</small></button>`);
+      if (sel.length === 1 && !discardError(sel[0])) btns.push(`<button class="btn done" data-do="discard">Discard ${cardLabel(sel[0])}<small>ends turn</small></button>`);
       if (ops.length) btns.push('<button class="btn ghost undo" data-do="undo">↶ Undo</button>');
       else if (took()) btns.push(`<button class="btn ghost undo" data-do="putBack">Put ${cardLabel(took())} back</button>`);
-      if (!btns.length || (btns.length === 1 && (ops.length || took()))) {
-        btns.unshift(`<div class="waiting">${sel.length === 2 ? 'Pick one more card' : sel.length ? 'Not a meld yet' : 'Tap cards to meld, or one to discard'}</div>`);
+      const hasMain = btns.some((b) => b.includes('data-do="meld"') || b.includes('data-do="discard"'));
+      if (!hasMain) {
+        let hint;
+        if (sel.length === 1) hint = 'This card can’t be discarded yet';
+        else if (sel.length === 2) hint = 'Pick one more card for a meld';
+        else if (sel.length) hint = 'Not a meld yet';
+        else if (!end.ok) hint = !opened() && pv.openPoints ? `Reach ${OPEN_POINTS} to open, or Undo` : took() && !opened() ? `Open with ${cardLabel(took())}, or put it back` : 'Finish your melds first';
+        else hint = 'Tap cards to meld, or 1 card to discard';
+        btns.unshift(`<div class="waiting">${escapeHtml(hint)}</div>`);
       }
     }
   } else if (me()?.out) {

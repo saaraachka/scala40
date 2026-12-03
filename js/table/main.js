@@ -458,7 +458,7 @@ function renderSide(v) {
         : '<span class="role closed">Needs 40</span>';
     const pct = target ? Math.min(100, Math.round((p.score / target) * 100)) : 0;
     const bar = target ? `<div class="bar" title="${p.score} of ${target}"><i style="width:${pct}%"></i></div>` : '';
-    const doing = turn ? `<span class="doing">${v.turn.drawn ? 'playing' : 'drawing'}</span>` : '';
+    const doing = turn ? `<span class="doing">${v.turn.drawn ? 'melding' : 'drawing'}</span>` : '';
     return `<div class="side-seat ${turn ? 'acting' : ''} ${p.out ? 'is-out' : ''} ${isOnline(pid) ? '' : 'offline'}">`
       + `<div class="name">${icon}<span>${escapeHtml(p.name)}</span>${doing}</div>`
       + `<div class="meta">${badge}<span class="score">${p.score}${target ? `<small>/${target}</small>` : ''} pts</span></div>`
@@ -540,8 +540,9 @@ function renderStatus(v) {
   if (v.phase === 'playing' && v.turn) {
     const who = `<em>${escapeHtml(nameOf(v.turn.pid))}</em>`;
     const p = v.players.find((x) => x.id === v.turn.pid);
-    if (!v.turn.drawn) s = `${who}’s turn · draw a card`;
-    else s = p.opened ? `${who} is playing · meld, add, then discard` : `${who} is playing · needs 40 to open`;
+    const steps = ['Draw', 'Meld', 'Discard'].map((t, i) => `<span class="st ${(v.turn.drawn ? 1 : 0) === i ? 'now' : (v.turn.drawn && i === 0) ? 'done' : ''}">${i + 1} ${t}</span>`).join('');
+    const sub = !v.turn.drawn ? 'deck or discard pile' : p.opened ? 'melding, then discarding' : 'needs 40 to open';
+    s = `${who} <span class="steps-inline">${steps}</span> <span class="sub">${sub}</span>`;
   } else if (v.phase === 'roundOver') s = 'Hand over';
   else if (v.phase === 'over') s = 'Match over';
   $('status').innerHTML = s;

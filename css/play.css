@@ -303,3 +303,36 @@ body { font-size: 16px; }
 .opp.you { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 .wait-players li.knocked { color: #ff9a9d; }
 .game.my-play .top { background: #1d5a4f; }
+
+/* Draw › Meld › Discard: where you are in your turn. */
+.steps {
+  display: flex; align-items: center; gap: 4px;
+  padding: 8px 10px 0;
+}
+.steps.idle { justify-content: center; padding: 8px 10px 0; font-size: 14px; color: var(--ink-dim); }
+.steps.idle b { color: var(--ink); }
+.steps:empty { display: none; }
+.step {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 8px; border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--ink-dim);
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+.step .num {
+  flex: none; display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  font-weight: 900; font-size: 13px;
+}
+.step .txt { display: grid; min-width: 0; line-height: 1.15; }
+.step b { font-size: 14px; }
+.step small { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step.now { background: var(--accent); color: #1c1a10; box-shadow: 0 4px 14px rgba(255, 207, 63, 0.35); }
+.step.now .num { background: #1c1a10; color: var(--accent); }
+.step.done { color: var(--good); }
+.step.done .num { background: rgba(61, 220, 132, 0.2); }
+.step.locked { opacity: 0.55; }
+.step.locked .num::after { content: ""; }
+.steps .arrow { flex: none; color: var(--ink-dim); font-weight: 900; }

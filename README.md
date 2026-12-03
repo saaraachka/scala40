@@ -23,13 +23,13 @@ The TV never shows anyone's hand.
 
 ### On your phone
 
-You plan the whole turn on your phone and nothing is sent until you discard, so you can try things and undo freely.
+You plan the whole turn on your phone and nothing is sent until you discard, so you can try things and undo freely. A strip at the top always shows where you are: **1 Draw › 2 Meld › 3 Discard**, with the current step in yellow and finished steps ticked. The TV header shows the same three steps for whoever's turn it is.
 
 1. **Draw.** Tap **Draw from deck**, or **Take** the top discard. Before you've opened, you may only take the discard if you open with it this turn; if it doesn't work out, **Put it back** and draw from the deck instead.
 2. **Meld.** Tap cards in your hand to select them (they lift up with a blue edge). A line under the table tells you right away whether they make a valid meld and what it's worth ("✓ run 5♥–8♥ · 26 pts"). Tap **Lay down** to put it on your table.
 3. **Opening meter.** Until you've opened, a bar shows your points so far: **Opening: 27 / 40**.
 4. **Add to the table** (from the turn after you open). Select cards and every meld they'd fit on glows green; tap one to add them. Selecting the real card a joker stands for lets you **swap it for the joker**, which then has to go into a meld that same turn (it's tagged **use it** in your hand).
-5. **Discard** to end your turn: select one card and tap **Discard**. If something isn't allowed (not 40 yet, a joker left over, the card you just took), the phone tells you why and nothing is sent.
+5. **Discard** to end your turn: select one card and tap **Discard**. The Discard button only appears when that discard is actually allowed. If it isn't (melds under 40, a swapped joker not used yet, the card you just took), the Discard step stays greyed out and the phone says exactly what's missing.
 6. **↶ Undo** takes back the last thing you staged. **Sort by rank / suit** reorders your hand.
 
 ## Rules as implemented
