@@ -274,9 +274,13 @@ function setupLobby() {
   const qr = qrcode(0, 'M');
   qr.addData(url.href);
   qr.make();
-  $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true, alt: `Join link ${url.href}` });
+  const svg = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true, alt: `Join link ${url.href}` });
+  $('qr').innerHTML = svg;
+  $('settingsQr').innerHTML = svg; // same code in the in-game settings, for anyone who lost the link
   const short = new URL('../play/', location.href);
   $('joinUrl').textContent = short.host + short.pathname;
+  $('settingsJoinUrl').textContent = short.host + short.pathname;
+  $('settingsCode').textContent = room.code;
   $('roomCode').innerHTML = [...room.code].map((c) => `<span>${c}</span>`).join('');
   $('sideCode').textContent = room.code;
 }
@@ -359,7 +363,7 @@ function setupLobbyControls() {
     p.hidden = !p.hidden;
     $('settingsBtn').setAttribute('aria-expanded', String(!p.hidden));
     clearTimeout(p._t);
-    if (!p.hidden) p._t = setTimeout(() => (p.hidden = true), 10000);
+    if (!p.hidden) p._t = setTimeout(() => (p.hidden = true), 30000); // long enough to scan the QR
   });
 }
 
